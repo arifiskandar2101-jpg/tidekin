@@ -7,6 +7,7 @@ import { identifyConfigured, identifyServiceName } from '../identify.js';
 import { weatherEnabled } from '../weather.js';
 import { rerender, applyTheme } from '../app.js';
 import { APP_VERSION } from '../version.js';
+import { cutoutToolCached, CUTOUT_DOWNLOAD_MB } from '../cutout.js';
 
 const TILE_CACHE = 'tidekin-tiles';
 
@@ -33,6 +34,7 @@ export default {
       const sw = await swActive();
       let tiles = null;
       try { if ('caches' in window) tiles = (await (await caches.open(TILE_CACHE)).keys()).length; } catch { tiles = null; }
+      const cutCached = await cutoutToolCached();
       let est = null, persisted = null;
       try { if (navigator.storage?.estimate) est = await navigator.storage.estimate(); } catch { /* ignore */ }
       try { if (navigator.storage?.persisted) persisted = await navigator.storage.persisted(); } catch { /* ignore */ }
@@ -86,6 +88,7 @@ export default {
           <h3>${icon('sparkle')} ${t('settings.integrations')}</h3>
           <dl class="facts">
             <div><dt>${t('settings.photoId')}</dt><dd>${identifyConfigured() ? t('settings.photoIdOn', { name: identifyServiceName() }) : t('settings.photoIdOff')}</dd></div>
+            <div><dt>${t('settings.cutout')}</dt><dd>${cutCached ? t('settings.cutoutReady') : t('settings.cutoutLater', { mb: CUTOUT_DOWNLOAD_MB })}</dd></div>
             <div><dt>${t('settings.weather')}</dt><dd>${weatherEnabled() ? t('settings.weatherOn') : t('settings.off')}</dd></div>
             <div><dt>${t('settings.mapTiles')}</dt><dd>${t('settings.mapTilesInfo')}</dd></div>
             <div><dt>${t('settings.sync')}</dt><dd>${t('settings.syncNone')}</dd></div>

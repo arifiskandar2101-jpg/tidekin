@@ -9,6 +9,7 @@ import { SPECIES, matchSpecies, speciesLabel } from '../species.js';
 import { processPhoto } from '../photos.js';
 import { identifyConfigured, identifyPhoto, identifyServiceName } from '../identify.js';
 import { locationField } from '../components/location-field.js';
+import { fishPanel } from '../components/fish-panel.js';
 import { conditionsFields, readConditions, bindWeather } from '../components/conditions.js';
 import { navigate, setLeaveGuard } from '../app.js';
 import { OPTIONS } from '../options.js';
@@ -66,6 +67,7 @@ export default {
             <label class="btn ghost">${icon('image')} ${t('catch.choosePhoto')}<input type="file" accept="image/*" data-photo hidden></label>
             <button type="button" class="btn ghost" data-act="remove-photo" hidden>${icon('trash')} ${t('catch.removePhoto')}</button>
           </div>
+          <div id="fish-panel"></div>
           <div id="id-panel"></div>
         </section>
 
@@ -169,6 +171,7 @@ export default {
         ? html`<img src="${url}" alt="${t('catch.photoAlt')}">`.s
         : html`<div class="photo-empty">${icon('camera')}<span>${t('catch.noPhoto')}</span></div>`.s;
       root.querySelector('[data-act=remove-photo]').hidden = !photoId;
+      fishPanel(root.querySelector('#fish-panel'), photoId);
       renderIdPanel();
     }
 

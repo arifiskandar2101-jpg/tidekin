@@ -1,8 +1,10 @@
 // TIDEKIN service worker: offline app shell + cache of viewed map tiles.
 // Bump VERSION (and js/version.js) on every release so clients pick up new files.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const SHELL_CACHE = 'tidekin-shell-' + VERSION;
 const TILE_CACHE = 'tidekin-tiles';
+// The fish cut-out tool (~17 MB) is not precached: it's stored here the first time it's used.
+const ML_CACHE = 'tidekin-ml';
 const MAX_TILES = 2000;
 
 const SHELL = [
@@ -38,7 +40,10 @@ const SHELL = [
   'js/locales/en.js',
   'js/locales/ms.js',
   'js/locales/zh.js',
+  'js/cutout.js',
   'js/components/conditions.js',
+  'js/components/cutout-editor.js',
+  'js/components/fish-panel.js',
   'js/components/location-field.js',
   'js/views/aquarium.js',
   'js/views/catch-detail.js',
@@ -109,6 +114,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return; // weather/ID services: network only
+
+  if (url.pathname.includes('/vendor/mediapipe/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(ML_CACHE);
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
 
   if (req.mode === 'navigate') {
     event.respondWith((async () => {

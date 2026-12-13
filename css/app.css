@@ -330,3 +330,22 @@ dialog.sheet.tall { height: auto; }
 @media (min-width: 900px) {
   .tabbar { max-width: 720px; margin: 0 auto; border-radius: 18px 18px 0 0; border: 1px solid var(--line); }
 }
+
+/* ---------- Fish cut-out ---------- */
+.cut-stage { position: relative; width: fit-content; max-width: 100%; margin: .4rem auto; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.cut-stage img { display: block; max-width: 100%; max-height: 52dvh; width: auto; height: auto; user-select: none; -webkit-user-drag: none; }
+.cut-stage canvas { position: absolute; left: 0; top: 0; touch-action: none; cursor: crosshair; }
+.cut-status { min-height: 1.4em; font-weight: 600; margin: .3rem 0; }
+.cut-status.ok { color: var(--kept); }
+.cut-status.warn { color: var(--danger); }
+.cut-result { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .3rem 0 .6rem; }
+.cut-preview { display: flex; flex-direction: column; gap: .2rem; }
+.cut-preview canvas { border-radius: 10px; display: block; }
+.cut-actions { margin-top: .4rem; }
+.fish-panel { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin-top: .6rem; }
+.fish-panel-main { flex: 1; min-width: 150px; display: flex; flex-direction: column; }
+.fish-thumb { width: 72px; height: 48px; border-radius: 10px; flex: none; display: grid; place-items: center; background: linear-gradient(#2c8a91, #0f4a55); overflow: hidden; color: rgba(255,255,255,.6); }
+.fish-thumb img { max-width: 92%; max-height: 88%; }
+.tank-tip { position: absolute; left: .6rem; right: .6rem; top: 3.6rem; display: flex; align-items: center; gap: .5rem; padding: .5rem .6rem; border-radius: 12px; background: rgba(255,255,255,.92); color: #17302f; font-size: .85rem; box-shadow: var(--shadow); }
+.tank-tip span { flex: 1; }
+.tank-tip .icon-btn { color: #17302f; width: 36px; height: 36px; }

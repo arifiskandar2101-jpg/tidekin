@@ -5,6 +5,7 @@ import { speciesLabel, speciesByKey } from '../species.js';
 import { moonPhase } from '../moon.js';
 import { createMap, leafletReady, fishIcon } from '../mapkit.js';
 import { navigate } from '../app.js';
+import { fishPanel } from '../components/fish-panel.js';
 
 export function conditionRows(c, date) {
   const rows = [];
@@ -55,6 +56,7 @@ export default {
           <p class="muted">${fmtDateTime(c.date)}${place ? html` · ${place}` : ''}</p>
           <p class="muted small">${c.idSource === 'service' ? t('id.sourceService') : t('id.sourceManual')}</p>
         </header>
+        ${photo ? html`<section class="card" id="fish-panel"></section>` : ''}
         ${facts.length ? html`<section class="card">${dl(facts)}</section>` : ''}
         ${trip ? html`<a class="card link-card" href="#/trip/${trip.id}">${icon('boat')}<span><small>${t('catch.trip')}</small><strong>${trip.title || t('trip.untitled')}</strong> · ${fmtDate(trip.date)}</span>${icon('chevron')}</a>` : ''}
         <section class="card">
@@ -72,6 +74,7 @@ export default {
         </div>
       </article>`.s;
 
+    if (photo) fishPanel(root.querySelector('#fish-panel'), c.photoId);
     let map = null;
     if (coords && leafletReady()) {
       const el = root.querySelector('#mini-map');

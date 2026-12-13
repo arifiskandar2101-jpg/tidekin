@@ -5,6 +5,7 @@ import { html, icon, fmtDate, fmtWeight, fmtLength } from '../ui.js';
 import * as store from '../store.js';
 import * as settings from '../settings.js';
 import { speciesLabel, speciesColor } from '../species.js';
+import { openCutoutEditor } from '../components/cutout-editor.js';
 
 const MAX_FISH = 40;
 
@@ -93,14 +94,23 @@ function renderBody(w, h, dpr, img, tint) {
 }
 
 class Fish {
-  constructor(rec, img, tint, W, H, dpr, calm) {
+  constructor(rec, img, tint, W, H, dpr, calm, sprite = null) {
     this.rec = rec;
     const len = rec.lengthCm;
     const scale = Math.min(1, Math.max(0.55, Math.min(W, 900) / 700));
     this.w = (len ? Math.min(170, Math.max(56, 50 + len * 1.3)) : 80 + Math.random() * 30) * scale;
-    this.h = this.w * 0.48;
-    this.tint = img ? avgColor(img) : tint;
-    this.body = renderBody(this.w, this.h, dpr, img, tint);
+    this.sprite = sprite;
+    if (sprite) {
+      // A real cut-out fish: keep its own shape (head faces right in the sprite).
+      this.w = (len ? Math.min(210, Math.max(95, 70 + len * 1.7)) : 110 + Math.random() * 30) * scale;
+      this.h = Math.min(this.w * 0.75, this.w * (sprite.naturalHeight / sprite.naturalWidth));
+      this.w = Math.min(this.w, this.h / (sprite.naturalHeight / sprite.naturalWidth));
+      this.body = null;
+    } else {
+      this.h = this.w * 0.48;
+      this.tint = img ? avgColor(img) : tint;
+      this.body = renderBody(this.w, this.h, dpr, img, tint);
+    }
     this.x = Math.random() * W;
     this.y = H * 0.15 + Math.random() * H * 0.6;
     this.dir = Math.random() < 0.5 ? -1 : 1;
@@ -133,8 +143,26 @@ class Fish {
     this.face += (this.dir - this.face) * Math.min(1, dt * 4);
     this.phase += dt * (calm ? 3 : 6) * (sp / 30);
   }
+  drawSprite(ctx, bob) {
+    // Body wave: the photo is drawn in vertical strips that sway more toward the tail (left).
+    const img = this.sprite;
+    const n = 18;
+    const sw = img.naturalWidth / n, dw = this.w / n;
+    ctx.save();
+    ctx.translate(this.x, this.y + bob);
+    ctx.scale(this.face, 1);
+    ctx.rotate(Math.sin(this.phase * 0.5) * 0.04);
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1);
+      const amp = this.h * 0.11 * (1 - k) * (1 - k);
+      const off = Math.sin(this.phase - k * 2.6) * amp;
+      ctx.drawImage(img, i * sw, 0, sw + 0.5, img.naturalHeight, -this.w / 2 + i * dw, -this.h / 2 + off, dw + 0.7, this.h);
+    }
+    ctx.restore();
+  }
   draw(ctx) {
     const bob = Math.sin(this.phase * 0.35) * 2;
+    if (this.sprite) { this.drawSprite(ctx, bob); return; }
     ctx.save();
     ctx.translate(this.x, this.y + bob);
     ctx.scale(this.face, 1);
@@ -194,6 +222,7 @@ export default {
           <span class="pill" id="aq-count"></span>
         </div>
         <p class="tank-hint">${t('aq.hint')}</p>
+        <div class="tank-tip" id="aq-tip" hidden>${icon('sparkle')}<span>${t('aq.cutTip')}</span><button class="icon-btn" data-act="close-tip" aria-label="${t('common.close')}">${icon('x')}</button></div>
         <div class="tank-empty card" id="aq-empty" hidden></div>
         <div class="tank-card card" id="aq-card" hidden></div>
       </div>`.s;
@@ -204,6 +233,7 @@ export default {
     let W = 0, H = 0, dpr = Math.min(2, window.devicePixelRatio || 1);
     let fish = [], food = [], bubbles = [], weeds = [];
     let raf = 0, last = performance.now(), alive = true;
+    let cardFish = null, tipDismissed = false;
 
     function size() {
       const r = canvas.getBoundingClientRect();
@@ -222,13 +252,19 @@ export default {
         .filter((c) => filter === 'all' || (filter === 'photos' ? c.photoId : c.outcome === filter))
         .slice(0, MAX_FISH);
       const made = [];
+      let wholePhotos = 0;
       for (const c of list) {
-        const url = c.photoId ? await store.photoURL(c.photoId, 'thumb') : null;
+        const cutUrl = c.photoId ? await store.photoURL(c.photoId, 'cutout') : null;
+        const sprite = cutUrl ? await loadImg(cutUrl) : null;
+        const url = c.photoId && !sprite ? await store.photoURL(c.photoId, 'thumb') : null;
         const img = url ? await loadImg(url) : null;
         if (!alive) return;
-        made.push(new Fish(c, img, speciesColor(c), W, H, dpr, calm));
+        if (img) wholePhotos++;
+        made.push(new Fish(c, img, speciesColor(c), W, H, dpr, calm, sprite));
       }
       fish = made;
+      const tip = root.querySelector('#aq-tip');
+      tip.hidden = !wholePhotos || tipDismissed;
       const total = store.state.catches.filter((c) => c.outcome !== 'lost').length;
       root.querySelector('#aq-count').textContent = t('aq.count', { n: fish.length });
       const empty = root.querySelector('#aq-empty');
@@ -314,7 +350,11 @@ export default {
       card.innerHTML = html`
         <div class="row between"><strong>${speciesLabel(c, lang)}</strong><button class="icon-btn" data-act="close-card" aria-label="${t('common.close')}">${icon('x')}</button></div>
         <small class="muted">${fmtDate(c.date)}${size ? ` · ${size}` : ''} · ${t('outcome.' + c.outcome)}</small>
-        <a class="btn small" href="#/catch/${c.id}">${t('aq.openCatch')}</a>`.s;
+        <div class="row wrap">
+          <a class="btn small" href="#/catch/${c.id}">${t('aq.openCatch')}</a>
+          ${c.photoId ? html`<button class="btn small ${f.sprite ? 'ghost' : 'primary'}" data-act="cut-card">${icon('sparkle')} ${f.sprite ? t('cut.redo') : t('cut.start')}</button>` : ''}
+        </div>`.s;
+      cardFish = f;
       card.hidden = false;
     }
 
@@ -330,8 +370,13 @@ export default {
       const near = [...fish].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, 3);
       near.forEach((f, i) => { f.target = pellets[i % pellets.length]; });
     });
-    root.addEventListener('click', (e) => {
+    root.addEventListener('click', async (e) => {
       if (e.target.closest('[data-act=close-card]')) root.querySelector('#aq-card').hidden = true;
+      if (e.target.closest('[data-act=close-tip]')) { tipDismissed = true; root.querySelector('#aq-tip').hidden = true; }
+      if (e.target.closest('[data-act=cut-card]') && cardFish) {
+        root.querySelector('#aq-card').hidden = true;
+        if (await openCutoutEditor(cardFish.rec.photoId)) populate();
+      }
     });
     root.querySelector('#aq-filter').addEventListener('change', (e) => {
       filter = e.target.value;

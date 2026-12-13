@@ -14,7 +14,7 @@ There is no account, no server and no cloud sync. **All data stays on the device
 | **Map** | Leaflet + OpenStreetMap. Catch markers (grouped when at the same place, coloured by outcome) and saved-spot pins, layer toggles, "my location", tap-to-add spot, "log catch here". |
 | **Locations** | GPS (with clear messages when it's denied, unavailable, too slow or needs HTTPS), pick on map, coordinates typed by hand (comma or dot decimals), place name, and saved spots. Deleting a spot keeps its location on the catches and trips that used it. |
 | **Conditions** | Weather, air temperature, wind, tide, water type, clarity, water temperature, moon phase (computed on the device). Optional "Fill weather from internet" button (Open-Meteo, see below). |
-| **Aquarium** | Each catch swims as a fish. With a photo, the photo forms the fish's body and its average colour tints the tail and fins. Without one, the fish gets a species tint. Fish size follows the length you logged. Tap a fish to open the catch, or tap the water to drop food the fish swim to. Filters: all, kept, released, with photos. A Calm mode slows everything down (it's on by default when the system asks for reduced motion). Fish you lost stay out of the tank: they got away. |
+| **Aquarium** | Each catch swims as a fish. **Fish cut-out:** on a catch with a photo, tap *Cut out the fish* and trace along the fish from head to tail. An on-device segmentation model selects just the fish, trims anything touching it beyond the head or tail (a lip-gripper, a hand), turns it level with the head facing forward, and saves it as a transparent cut-out that swims with a tail wiggle. Your photo never leaves the phone. The tool (about 17 MB) downloads the first time it's used, then works offline. Photos that haven't been cut out yet form a fish-shaped body as before, with their average colour tinting the tail and fins. Without one, the fish gets a species tint. Fish size follows the length you logged. Tap a fish to open the catch, or tap the water to drop food the fish swim to. Filters: all, kept, released, with photos. A Calm mode slows everything down (it's on by default when the system asks for reduced motion). Fish you lost stay out of the tank: they got away. |
 | **Photo identification** | Honest by design. No service is configured by default, and the form says so plainly and asks you to choose the species. If you connect a service (below), its suggestions appear as labelled chips with confidence and you pick or correct them. Catches record whether the species came from you or from a suggestion. |
 | **Progress** | XP, 10 level titles, 16 achievements and 4 monthly challenges. Everything is **recalculated from saved catches and trips** every time, so edits and deletions are always reflected. Rules are shown in the app. |
 | **Languages** | English, Bahasa Melayu and 中文 throughout, including species names, dates and numbers. Detected from the device on first run; change it in Settings. |
@@ -106,10 +106,12 @@ js/geo.js               GPS with error handling
 js/identify.js          Optional photo-ID client (only if configured)
 js/weather.js           Optional Open-Meteo lookup
 js/moon.js              Moon phase
+js/cutout.js            Fish cut-out (segmentation → level, transparent sprite)
 js/config.js            Optional integrations
-js/components/          Location field, conditions fields
+js/components/          Location field, conditions fields, cut-out editor, aquarium-fish panel
 js/views/               Pages
 vendor/leaflet/         Leaflet 1.9.4 (bundled for offline use)
+vendor/mediapipe/       MediaPipe Tasks Vision 0.10.35 + Magic Touch model (Apache-2.0), loaded on demand
 tests/                  Unit tests (node) and end-to-end test (Playwright)
 ```
 
@@ -129,7 +131,7 @@ npm start
 npm run test:e2e
 ```
 
-Run `npm start` and `npm run test:e2e` in separate terminals. The end-to-end test needs Playwright with Chromium (`npm i -D playwright && npx playwright install chromium`). On a phone-sized screen it logs a catch with a photo, GPS and weather; logs a trip with no catches; and checks the journal, progress, map, aquarium, all three languages, offline loading and logging, draft restore, backup export and import, spots, the unsaved-edit guard, trip deletion and denied GPS.
+Run `npm start` and `npm run test:e2e` in separate terminals. The end-to-end test needs Playwright with Chromium (`npm i -D playwright && npx playwright install chromium`). On a phone-sized screen it logs a catch with a photo, GPS and weather; logs a trip with no catches; and checks the journal, progress, map, aquarium, all three languages, offline loading and logging, draft restore, fish cut-out, backup export and import, spots, the unsaved-edit guard, trip deletion and denied GPS.
 
 ## Releasing an update
 
@@ -145,3 +147,4 @@ Run `npm start` and `npm run test:e2e` in separate terminals. The end-to-end tes
 - Offline maps cover only areas you've already viewed while online.
 - HEIC photos may not decode in non-Safari browsers; the app explains this and suggests JPEG or the in-app camera button.
 - Tide values are entered by hand (no tide-prediction service is included).
+- Fish cut-out is guided by your trace, not fully automatic. Busy photos can include a bit of a hand or sleeve right next to the fish; tap *Try again* and trace from the tip of the mouth to the end of the tail.

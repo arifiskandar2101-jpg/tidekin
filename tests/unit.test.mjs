@@ -17,7 +17,7 @@ const jsFiles = walk(join(root, 'js')).filter((f) => f.endsWith('.js'));
 function requiredKeys() {
   const keys = new Set();
   const src = jsFiles.filter((f) => !f.includes('/locales/')).map((f) => readFileSync(f, 'utf8')).join('\n') + readFileSync(join(root, 'index.html'), 'utf8');
-  for (const m of src.matchAll(/['"]((?:nav|common|status|error|log|home|stats|install|journal|catch|outcome|method|id|loc|cond|weather|wind|waterType|waterClarity|tide|moon|trip|map|spots|spot|aq|progress|level|challenge|ach|xp|settings|unit|err)\.[A-Za-z0-9_.-]+)['"]/g)) {
+  for (const m of src.matchAll(/['"]((?:nav|common|status|error|log|home|stats|install|journal|catch|outcome|method|id|loc|cond|weather|wind|waterType|waterClarity|tide|moon|trip|map|spots|spot|aq|progress|level|challenge|ach|xp|settings|unit|err|cut)\.[A-Za-z0-9_.-]+)['"]/g)) {
     if (!m[1].endsWith('.') && !/\.(jpg|png|js)$/.test(m[1])) keys.add(m[1]);
   }
   for (const [group, vals] of Object.entries(OPTIONS)) for (const v of vals) keys.add(`${group}.${v}`);
@@ -30,7 +30,7 @@ function requiredKeys() {
   for (const k of ['auto', 'light', 'dark']) keys.add(`settings.theme.${k}`);
   for (const k of ['kg', 'lb', 'cm', 'in']) keys.add(`unit.${k}`);
   for (const k of ['gps', 'map', 'manual']) keys.add(`loc.src.${k}`);
-  for (const k of ['geo-unsupported', 'geo-insecure', 'geo-denied', 'geo-unavailable', 'geo-timeout', 'wx-offline', 'wx-too-old', 'wx-future', 'wx-failed', 'id-not-configured', 'id-offline', 'id-failed']) keys.add(`err.${k}`);
+  for (const k of ['geo-unsupported', 'geo-insecure', 'geo-denied', 'geo-unavailable', 'geo-timeout', 'wx-offline', 'wx-too-old', 'wx-future', 'wx-failed', 'id-not-configured', 'id-offline', 'id-failed', 'cut-offline', 'cut-load-failed', 'cut-nofish', 'cut-failed']) keys.add(`err.${k}`);
   for (const k of ['night', 'morning', 'afternoon', 'evening']) keys.add(`home.${k}`);
   for (const k of ['catch', 'newSpecies', 'lost', 'trip', 'blankTrip']) keys.add(`xp.${k}`);
   return keys;

@@ -136,17 +136,34 @@ export async function photoURL(id, which = 'thumb') {
   if (urlCache.has(key)) return urlCache.get(key);
   const rec = await db.get('photos', id);
   if (!rec) return null;
-  const blob = which === 'full' ? rec.blob : (rec.thumb || rec.blob);
+  const blob = which === 'full' ? rec.blob : which === 'cutout' ? rec.cutout : (rec.thumb || rec.blob);
   if (!blob) return null;
   const url = URL.createObjectURL(blob);
   urlCache.set(key, url);
   return url;
 }
 function forgetPhoto(id) {
-  for (const which of ['thumb', 'full']) {
+  for (const which of ['thumb', 'full', 'cutout']) {
     const k = id + ':' + which;
     if (urlCache.has(k)) { URL.revokeObjectURL(urlCache.get(k)); urlCache.delete(k); }
   }
+}
+
+/** Store (or with null, remove) the aquarium cut-out (transparent PNG) for a photo. */
+export async function setPhotoCutout(id, blob) {
+  const rec = await db.get('photos', id);
+  if (!rec) throw new Error('photo-missing');
+  const next = { ...rec };
+  if (blob) { next.cutout = blob; next.cutoutAt = new Date().toISOString(); } else { delete next.cutout; delete next.cutoutAt; }
+  await db.put('photos', next);
+  const k = id + ':cutout';
+  if (urlCache.has(k)) { URL.revokeObjectURL(urlCache.get(k)); urlCache.delete(k); }
+  emit();
+}
+
+export async function hasCutout(id) {
+  const rec = id ? await db.get('photos', id) : null;
+  return Boolean(rec && rec.cutout);
 }
 
 // ---------- Catches ----------
@@ -249,7 +266,12 @@ async function dataURLToBlob(url) {
 export async function exportBackup(settings) {
   const photos = [];
   for (const p of await db.getAll('photos')) {
-    photos.push({ id: p.id, createdAt: p.createdAt, data: p.blob ? await blobToDataURL(p.blob) : null, thumb: p.thumb ? await blobToDataURL(p.thumb) : null });
+    photos.push({
+      id: p.id, createdAt: p.createdAt,
+      data: p.blob ? await blobToDataURL(p.blob) : null,
+      thumb: p.thumb ? await blobToDataURL(p.thumb) : null,
+      cutout: p.cutout ? await blobToDataURL(p.cutout) : null,
+    });
   }
   return {
     app: 'tidekin',
@@ -284,10 +306,20 @@ export async function importBackup(data) {
   await merge('spots', data.spots, normalizeSpot);
   const existingPhotos = new Set(await db.getAllKeys('photos'));
   for (const p of data.photos || []) {
-    if (!p || !p.id || existingPhotos.has(p.id) || !p.data) continue;
+    if (!p || !p.id || !p.data) continue;
+    if (existingPhotos.has(p.id)) {
+      // Same photo already here: only add a cut-out it doesn't have yet.
+      if (p.cutout) {
+        const cur = await db.get('photos', p.id);
+        if (cur && !cur.cutout) ops.push({ store: 'photos', type: 'put', value: { ...cur, cutout: await dataURLToBlob(p.cutout) } });
+      }
+      continue;
+    }
     const blob = await dataURLToBlob(p.data);
     const thumb = p.thumb ? await dataURLToBlob(p.thumb) : blob;
-    ops.push({ store: 'photos', type: 'put', value: { id: p.id, blob, thumb, type: blob.type, createdAt: p.createdAt } });
+    const value = { id: p.id, blob, thumb, type: blob.type, createdAt: p.createdAt };
+    if (p.cutout) value.cutout = await dataURLToBlob(p.cutout);
+    ops.push({ store: 'photos', type: 'put', value });
   }
   await db.batch(ops);
   await reload();

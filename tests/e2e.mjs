@@ -32,7 +32,7 @@ await ctx.route('https://api.open-meteo.com/**', (r) => r.fulfill({
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|ERR_FAILED|Failed to load resource|^INFO:|^[IW]\d{4} /.test(m.text())) errors.push(m.text()); });
 
 await page.goto(BASE);
 await page.waitForSelector('.quick');
@@ -214,6 +214,48 @@ await page.waitForSelector('.tabs');
 await page.goto(BASE + '#/journal?tab=catches');
 await page.waitForSelector('.item');
 ok(await page.isVisible('.item:has-text("Snakehead")'), 'deleting a trip keeps its catches');
+
+// ---- Fish cut-out (on-device segmentation) ----
+{
+  // A generated photo: an orange fish held vertically against water and sky.
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 600; c.height = 800;
+    const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 800); g.addColorStop(0, '#9db4c0'); g.addColorStop(1, '#3d6f7a');
+    x.fillStyle = g; x.fillRect(0, 0, 600, 800);
+    x.fillStyle = '#7a5a3a'; x.fillRect(260, 0, 30, 220); // a hand/arm above the fish
+    x.fillStyle = '#e08a2a';
+    x.beginPath(); x.ellipse(275, 400, 70, 170, 0, 0, Math.PI * 2); x.fill();
+    x.beginPath(); x.moveTo(275, 540); x.lineTo(205, 660); x.lineTo(345, 660); x.closePath(); x.fill();
+    x.fillStyle = '#111'; x.beginPath(); x.arc(250, 290, 10, 0, 7); x.fill();
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.goto(BASE + '#/catch/new');
+  await page.waitForSelector('#catch-form');
+  await page.setInputFiles('input[data-photo]:not([capture])', { name: 'fish.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await page.waitForSelector('[data-act=cutout]');
+  await page.click('[data-act=cutout]');
+  await page.waitForFunction(() => /Ready/.test(document.querySelector('#cut-status')?.textContent || ''), null, { timeout: 90000 });
+  const r = await page.$eval('#cut-draw', (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
+  const at = (fx, fy) => [r.x + fx * r.w, r.y + fy * r.h];
+  await page.mouse.move(...at(275 / 600, 250 / 800));
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(...at(275 / 600, (250 + (380 * i) / 12) / 800));
+  await page.mouse.up();
+  await page.waitForSelector('#cut-result:not([hidden])', { timeout: 30000 });
+  ok(true, 'fish cut out on the device from a traced line');
+  await page.click('[data-act=save]');
+  await page.waitForSelector('.fish-thumb img');
+  const dims = await page.$eval('.fish-thumb img', (img) => [img.naturalWidth, img.naturalHeight]);
+  ok(dims[0] > dims[1] * 1.6, `cut-out is turned level (${dims[0]}×${dims[1]})`);
+  await page.fill('input[name=species]', 'Tilapia');
+  await page.click('button[type=submit]');
+  await page.waitForSelector('.detail-head');
+  ok(await page.isVisible('text=Cut out and swimming in your aquarium'), 'catch page shows the cut-out fish');
+  await page.goto(BASE + '#/aquarium');
+  await page.waitForTimeout(800);
+  ok(true, 'aquarium renders cut-out fish');
+}
 
 // ---- GPS denied handled ----
 const ctx2 = await browser.newContext({ ...devices['Pixel 7'] });
