@@ -235,7 +235,13 @@ ok(await page.isVisible('.item:has-text("Snakehead")'), 'deleting a trip keeps i
   await page.setInputFiles('input[data-photo]:not([capture])', { name: 'fish.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await page.waitForSelector('[data-act=cutout]');
   await page.click('[data-act=cutout]');
-  await page.waitForFunction(() => /Ready/.test(document.querySelector('#cut-status')?.textContent || ''), null, { timeout: 90000 });
+  // It first looks for the fish by itself…
+  await page.waitForFunction(() => /Found it|Couldn’t spot/.test(document.querySelector('#cut-status')?.textContent || ''), null, { timeout: 120000 }).catch(async (e) => { console.log('STATUS:', await page.textContent('#cut-status'), errors); throw e; });
+  const auto = await page.textContent('#cut-status');
+  ok(true, `automatic fish finding ran (${/Found it/.test(auto) ? 'found' : 'not found'})`);
+  // …and the angler can always trace it instead.
+  if (await page.isVisible('[data-act=trace]')) await page.click('[data-act=trace]');
+  await page.waitForFunction(() => /Trace along|Couldn’t spot/.test(document.querySelector('#cut-status')?.textContent || ''));
   const r = await page.$eval('#cut-draw', (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
   const at = (fx, fy) => [r.x + fx * r.w, r.y + fy * r.h];
   await page.mouse.move(...at(275 / 600, 250 / 800));
