@@ -132,3 +132,15 @@ test('old or partial records are upgraded without losing data', async () => {
   assert.equal(tr.title, '');
   assert.equal(tr.location, null);
 });
+
+test('built-in species: unique keys, all names filled, Malaysian freshwater fish found by any name', async () => {
+  const { SPECIES, matchSpecies } = await import('../js/species.js');
+  assert.equal(new Set(SPECIES.map((s) => s.key)).size, SPECIES.length);
+  for (const s of SPECIES) for (const f of ['en', 'ms', 'zh', 'sci', 'water', 'color']) assert.ok(s[f], `${s.key}.${f}`);
+  for (const [key, names] of Object.entries({
+    sebarau: ['Sebarau', 'hampala barb', '水马骝', 'Hampala macrolepidota'],
+    kelah: ['kelah', 'Malaysian mahseer', '忘不了'],
+    lampam: ['LAMPAM', 'Tinfoil barb', '施氏鲃', 'Barbonymus schwanenfeldii'],
+    baung: ['baung', 'Asian redtail catfish', '丝尾鳠'],
+  })) for (const n of names) assert.equal(matchSpecies(n)?.key, key, n);
+});
