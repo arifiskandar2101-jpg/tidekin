@@ -219,6 +219,10 @@ details.coords summary { cursor: pointer; min-height: 40px; display: flex; align
 .install-card { display: flex; align-items: center; gap: .7rem; }
 .install-card > span { flex: 1; display: flex; flex-direction: column; }
 .install-card small { color: var(--muted); }
+.backup-card { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+.backup-card > span { flex: 1 1 12rem; display: flex; flex-direction: column; }
+.backup-card small { color: var(--muted); }
+.backup-card .row { margin-left: auto; gap: .4rem; }
 
 /* ---------- Progress ---------- */
 .challenges { display: flex; flex-direction: column; gap: .5rem; }

@@ -1,5 +1,5 @@
 import { t, getLang } from '../i18n.js';
-import { html, icon, fmtWeight, fmtDate } from '../ui.js';
+import { html, icon, fmtWeight, fmtDate, toast } from '../ui.js';
 import * as store from '../store.js';
 import * as settings from '../settings.js';
 import { computeProgress } from '../progress.js';
@@ -7,6 +7,7 @@ import { levelCard, challengeList } from './progress.js';
 import { catchCard, tripCard, hydratePhotos } from './journal.js';
 import { installState, promptInstall, onInstallChange } from '../pwa.js';
 import { speciesLabel } from '../species.js';
+import { isBackupDue, downloadBackup, snoozeBackupReminder } from '../backup.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -38,6 +39,16 @@ export default {
             <button class="icon-btn close" data-act="dismiss-welcome" aria-label="${t('common.close')}">${icon('x')}</button>
             <h3>${t('home.welcomeTitle')}</h3>
             <p>${t('home.welcomeBody')}</p>
+          </section>` : ''}
+
+        ${!showWelcome && isBackupDue() ? html`
+          <section class="card backup-card">
+            ${icon('download')}
+            <span><strong>${t('home.backupTitle')}</strong><small>${t('home.backupBody')}</small></span>
+            <div class="row">
+              <button class="btn small ghost" data-act="backup-later">${t('home.backupLater')}</button>
+              <button class="btn small primary" data-act="backup-now">${t('home.backupNow')}</button>
+            </div>
           </section>` : ''}
 
         <div class="quick">
@@ -80,6 +91,20 @@ export default {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'dismiss-welcome') { settings.update({ welcomeDismissed: true }); render(); }
       if (act === 'install') { await promptInstall(); render(); }
+      if (act === 'backup-later') { snoozeBackupReminder(); render(); }
+      if (act === 'backup-now') {
+        const btn = e.target.closest('button');
+        btn.disabled = true;
+        try {
+          await downloadBackup();
+          toast(t('settings.exported'));
+          render();
+        } catch (err) {
+          console.error(err);
+          toast(t('err.saveFailed'));
+          btn.disabled = false;
+        }
+      }
     });
     return onInstallChange(render);
   },
