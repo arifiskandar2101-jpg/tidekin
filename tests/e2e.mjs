@@ -161,11 +161,29 @@ ok(await page.inputValue('input[name=species]') === 'Tilapia', 'unsaved catch re
 await page.click('[data-act=discard]');
 await page.waitForTimeout(300);
 
+// ---- Backup reminder: last backup long ago, new catches since ----
+await page.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('tidekin.settings'));
+  localStorage.setItem('tidekin.settings', JSON.stringify({ ...s, welcomeDismissed: true, lastBackupAt: new Date(Date.now() - 60 * 86400000).toISOString(), backupSnoozeUntil: null }));
+});
+await page.goto(BASE + '#/');
+await page.reload();
+await page.waitForSelector('.quick');
+ok(await page.isVisible('.backup-card'), 'home reminds to back up');
+await shot(page, '15-backup-reminder');
+await page.click('[data-act=backup-later]');
+ok(!(await page.isVisible('.backup-card')), '"Later" hides the backup reminder');
+await page.reload();
+await page.waitForSelector('.quick');
+ok(!(await page.isVisible('.backup-card')), 'backup reminder stays hidden after reload');
+
 // ---- Backup round trip ----
 await page.goto(BASE + '#/settings');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=export]')]);
 const backupPath = await dl.path();
 ok(Boolean(backupPath), 'backup exported');
+await page.waitForTimeout(300);
+ok(await page.isVisible('text=Last backup:'), 'settings shows the last backup date');
 
 // ---- Spots: add by coordinates, then delete keeps catch location ----
 await page.goto(BASE + '#/spots');

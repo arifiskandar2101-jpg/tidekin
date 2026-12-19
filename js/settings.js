@@ -22,6 +22,8 @@ export function defaults() {
     units: { weight: 'kg', length: 'cm', temp: 'c' },
     aquarium: { filter: 'all', motion: 'normal' },
     welcomeDismissed: false,
+    lastBackupAt: null, // ISO time of the last exported backup
+    backupSnoozeUntil: null, // ISO time; the Home backup reminder stays hidden until then
   };
 }
 

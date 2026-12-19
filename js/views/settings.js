@@ -1,5 +1,5 @@
 import { t, setLang, LANG_NAMES } from '../i18n.js';
-import { html, raw, icon, toast, confirmDialog } from '../ui.js';
+import { html, raw, icon, toast, confirmDialog, fmtDate } from '../ui.js';
 import * as settings from '../settings.js';
 import * as store from '../store.js';
 import { installState, promptInstall, onInstallChange, swActive } from '../pwa.js';
@@ -8,6 +8,7 @@ import { weatherEnabled } from '../weather.js';
 import { rerender, applyTheme } from '../app.js';
 import { APP_VERSION } from '../version.js';
 import { cutoutToolCached, CUTOUT_DOWNLOAD_MB } from '../cutout.js';
+import { downloadBackup } from '../backup.js';
 
 const TILE_CACHE = 'tidekin-tiles';
 
@@ -30,6 +31,7 @@ export default {
   async render(root) {
     async function render() {
       const s = settings.get();
+      const lastBackup = Number.isFinite(Date.parse(s.lastBackupAt || '')) ? store.localDateTime(new Date(s.lastBackupAt)) : null;
       const inst = installState();
       const sw = await swActive();
       let tiles = null;
@@ -81,6 +83,7 @@ export default {
             <button class="btn" data-act="export">${icon('download')} ${t('settings.export')}</button>
             <label class="btn ghost">${icon('upload')} ${t('settings.import')}<input type="file" accept="application/json,.json" data-act="import" hidden></label>
           </div>
+          <p class="small">${lastBackup ? t('settings.lastBackup', { date: fmtDate(lastBackup) }) : t('settings.lastBackupNever')}</p>
           <p class="muted small">${t('settings.backupHint')}</p>
         </section>
 
@@ -144,16 +147,9 @@ export default {
         const btn = e.target.closest('button');
         btn.disabled = true;
         try {
-          const data = await store.exportBackup(settings.get());
-          const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = `tidekin-backup-${new Date().toISOString().slice(0, 10)}.json`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+          await downloadBackup();
           toast(t('settings.exported'));
+          render();
         } catch (err) {
           console.error(err);
           toast(t('err.saveFailed'));
